@@ -8,7 +8,6 @@
 </head>
 <body>
   <div id="app-root">
-    <!-- Login View -->
     <section id="login-view" class="login-shell">
       <div class="login-card">
         <div class="brand-lockup">
@@ -64,7 +63,6 @@
       </div>
     </section>
 
-    <!-- Authenticated Workspace -->
     <div id="workspace-view" class="workspace hidden">
       <header class="topbar">
         <div class="topbar-left">
@@ -95,10 +93,8 @@
       <div id="toast-container" class="toast-region" aria-live="polite"></div>
 
       <main class="main-content">
-        <!-- TAB 1: WARD ORDERS -->
         <section id="tab-ward" class="tab-panel active">
           <div class="two-col">
-            <!-- Place Order Form -->
             <div class="panel">
               <div class="panel-header">
                 <div>
@@ -135,7 +131,6 @@
               </form>
             </div>
 
-            <!-- Right Column: Latest OTP Card + Live Orders -->
             <div class="stack-lg">
               <div id="latest-otp-card" class="otp-highlight hidden">
                 <div class="otp-highlight-head">
@@ -184,10 +179,8 @@
           </div>
         </section>
 
-        <!-- TAB 2: ROBOT OTP TERMINAL -->
         <section id="tab-robot" class="tab-panel">
           <div class="two-col terminal-layout">
-            <!-- Left: Order Selector & Cargo Status -->
             <div class="panel">
               <div class="panel-header">
                 <div>
@@ -198,7 +191,6 @@
               <div id="robot-pending-list" class="orders-list"></div>
             </div>
 
-            <!-- Right: Onboard Robot Keypad -->
             <div class="panel robot-terminal-panel">
               <div class="terminal-bezel">
                 <div class="terminal-top">
@@ -250,7 +242,6 @@
           </div>
         </section>
 
-        <!-- TAB 3: PHARMACY & INVENTORY -->
         <section id="tab-pharmacy" class="tab-panel">
           <div id="low-stock-banner" class="alert-banner error hidden"></div>
 
@@ -342,7 +333,6 @@
           </div>
         </section>
 
-        <!-- TAB 4: FLEET & ADMIN -->
         <section id="tab-admin" class="tab-panel">
           <div class="stack-lg">
             <div class="panel">

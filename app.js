@@ -13,10 +13,6 @@
     latestPlacedOrder: null,
   };
 
-  // ------------------------------------------------------------------
-  // Helpers
-  // ------------------------------------------------------------------
-
   function esc(val) {
     return String(val ?? "")
       .replace(/&/g, "&amp;")
@@ -124,10 +120,6 @@
     });
   }
 
-  // ------------------------------------------------------------------
-  // Auth & Boot
-  // ------------------------------------------------------------------
-
   function renderAuthGate() {
     const loginView = document.getElementById("login-view");
     const workspaceView = document.getElementById("workspace-view");
@@ -188,15 +180,10 @@
     }
   }
 
-  // ------------------------------------------------------------------
-  // Rendering
-  // ------------------------------------------------------------------
-
   function renderAll() {
     const snap = state.snapshot;
     if (!snap) return;
 
-    // Header
     document.getElementById("current-user-name").textContent = `${snap.user.name} (${snap.user.user_id})`;
     document.getElementById("current-user-role").textContent =
       snap.user.role === "STAFF" && snap.user.staff_type
@@ -214,7 +201,6 @@
       ? "Direct OTP Mode (Transit Skipped)"
       : "Pharmacy Load + OTP Mode";
 
-    // Counts on tabs
     const activeOtpOrders = snap.orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
     const readyBadge = document.getElementById("ready-otp-count");
     if (activeOtpOrders.length > 0) {
@@ -240,7 +226,6 @@
   }
 
   function renderWardTab(snap) {
-    // Staff selector for Admin / Pharmacist
     const staffWrap = document.getElementById("admin-staff-select-wrap");
     const staffSelect = document.getElementById("order-staff-id");
     const staffUsers = snap.users.filter((u) => u.role === "STAFF");
@@ -257,7 +242,6 @@
       staffWrap.classList.add("hidden");
     }
 
-    // Medicine selector
     const medSelect = document.getElementById("order-medicine");
     const prevMed = medSelect.value;
     medSelect.innerHTML = snap.inventory
@@ -272,7 +256,6 @@
     }
     updateSelectedMedHint();
 
-    // Destination wards (exclude Central Pharmacy)
     const destSelect = document.getElementById("order-destination");
     const prevDest = destSelect.value;
     const wardLocs = snap.locations.filter((l) => l.room_number !== "CENTRAL-PHARMACY");
@@ -285,7 +268,6 @@
       destSelect.value = snap.user.ward_number;
     }
 
-    // Latest order employee PIN card
     const otpCard = document.getElementById("latest-otp-card");
     const snapLatest =
       (state.latestOtpOrderId && snap.orders.find((o) => o.order_id === state.latestOtpOrderId)) ||
@@ -315,7 +297,6 @@
       otpCard.classList.add("hidden");
     }
 
-    // Orders list
     const listEl = document.getElementById("orders-list");
     const filtered = snap.orders.filter((o) => {
       if (state.orderFilter === "ACTIVE") return o.status !== "DELIVERED" && o.status !== "CANCELLED";
@@ -367,7 +348,6 @@
         .join("");
     }
 
-    // Notifications
     const notifEl = document.getElementById("notifications-list");
     if (snap.notifications.length === 0) {
       notifEl.innerHTML = `<li class="muted">No arrival notifications yet.</li>`;
@@ -396,7 +376,6 @@
     const authText = item.doctor_only ? "Doctor authorization required" : "Standard staff access";
     hint.textContent = `Category: ${item.category} · Available: ${item.available_quantity} (${item.reserved} reserved) · ${authText}`;
 
-    // Determine effective staff user (self for STAFF, selected staff for ADMIN / PHARMACIST)
     let effectiveStaff = snap.user.role === "STAFF" ? snap.user : null;
     if (snap.user.role === "ADMIN" || snap.user.role === "PHARMACIST") {
       const selectedStaffId = document.getElementById("order-staff-id").value;
@@ -493,7 +472,6 @@
       banner.classList.add("hidden");
     }
 
-    // Pharmacy queue (orders not delivered/cancelled)
     const queueEl = document.getElementById("pharmacy-orders-list");
     const openOrders = snap.orders.filter((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
     if (openOrders.length === 0) {
@@ -528,7 +506,6 @@
         .join("");
     }
 
-    // Inventory table (ID, Medicine, Category, Reserved, Available)
     const canEditInv = snap.user.role === "PHARMACIST" || snap.user.role === "ADMIN";
     const tbody = document.getElementById("inventory-tbody");
     tbody.innerHTML = snap.inventory
@@ -548,7 +525,6 @@
 
     document.getElementById("add-medicine-panel").classList.toggle("hidden", !canEditInv);
 
-    // Alerts feed
     const alertsEl = document.getElementById("alerts-feed");
     if (snap.alerts.length === 0) {
       alertsEl.innerHTML = `<li class="muted">No low-stock alerts triggered.</li>`;
@@ -561,7 +537,6 @@
     document.getElementById("skip-transit-toggle").checked = Boolean(snap.settings.skip_robot_transit);
     const isAdmin = snap.user.role === "ADMIN";
 
-    // Fleet grid
     const fleetEl = document.getElementById("fleet-grid");
     fleetEl.innerHTML = snap.robots
       .map((r) => {
@@ -612,7 +587,6 @@
       })
       .join("");
 
-    // Users table
     document.getElementById("users-tbody").innerHTML = snap.users
       .map(
         (u) => `
@@ -626,14 +600,12 @@
       )
       .join("");
 
-    // Ward dropdown for new user
     const wardSelect = document.getElementById("new-user-ward");
     const wardLocs = snap.locations.filter((l) => l.room_number !== "CENTRAL-PHARMACY");
     wardSelect.innerHTML = wardLocs.map((l) => `<option value="${esc(l.room_number)}">${esc(l.room_number)}</option>`).join("");
 
     document.getElementById("add-user-form").classList.toggle("hidden", !isAdmin);
 
-    // Audit log
     const auditEl = document.getElementById("audit-feed");
     auditEl.innerHTML = snap.audit_log
       .map(
@@ -649,10 +621,6 @@
       )
       .join("");
   }
-
-  // ------------------------------------------------------------------
-  // Event Wiring
-  // ------------------------------------------------------------------
 
   document.getElementById("login-form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -711,7 +679,6 @@
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
-      // Refresh state in case a low-stock alert was triggered on rejection
       try {
         state.snapshot = await api("/api/state", { method: "GET" });
         renderAll();
@@ -749,7 +716,6 @@
     });
   });
 
-  // Delegated clicks for orders list & pharmacy & fleet
   document.addEventListener("click", async (e) => {
     const target = e.target;
     if (!(target instanceof HTMLElement)) return;
@@ -848,7 +814,6 @@
     }
   });
 
-  // Robot Keypad buttons
   document.querySelectorAll(".key-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       const input = document.getElementById("terminal-pin-input");
@@ -914,7 +879,6 @@
     }
   });
 
-  // Add medicine
   document.getElementById("add-medicine-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const payload = {
@@ -937,7 +901,6 @@
     }
   });
 
-  // Add user
   document.getElementById("add-user-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const ward = document.getElementById("new-user-ward").value;
@@ -960,7 +923,6 @@
     }
   });
 
-  // Workflow toggle & Reset
   document.getElementById("skip-transit-toggle").addEventListener("change", async (e) => {
     try {
       const res = await api("/api/settings", {
