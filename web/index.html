@@ -86,6 +86,7 @@
           <div class="user-chip">
             <span id="current-user-name" class="user-name"></span>
             <span id="current-user-role" class="role-tag"></span>
+            <span id="current-user-pin" class="mode-badge hidden"></span>
           </div>
           <button type="button" id="logout-btn" class="btn btn-secondary btn-sm">Sign out</button>
         </div>
@@ -118,26 +119,20 @@
                   <div id="selected-med-meta" class="field-hint"></div>
                 </div>
 
-                <div class="form-row">
-                  <div class="field">
-                    <label for="order-quantity">Quantity (units)</label>
-                    <input id="order-quantity" name="quantity" type="number" min="1" value="2" required />
-                  </div>
-                  <div class="field">
-                    <label for="order-destination">Destination ward / room</label>
-                    <select id="order-destination" name="destination_room" required></select>
-                  </div>
+                <div class="field">
+                  <label for="order-quantity">Quantity (units)</label>
+                  <input id="order-quantity" name="quantity" type="number" min="1" value="2" required />
                 </div>
 
                 <div class="field">
-                  <label for="order-custom-pin">OTP / PIN (optional — auto-generated if blank)</label>
-                  <input id="order-custom-pin" name="custom_pin" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{4,6}" placeholder="Leave blank to auto-generate 4-digit OTP" />
+                  <label for="order-destination">Destination ward / room</label>
+                  <select id="order-destination" name="destination_room" required></select>
                 </div>
 
                 <div id="doctor-only-warning" class="alert-banner warn hidden" role="status"></div>
                 <div id="order-form-error" class="alert-banner error hidden" role="alert"></div>
 
-                <button type="submit" id="order-submit-btn" class="btn btn-primary">Place order &amp; generate OTP</button>
+                <button type="submit" id="order-submit-btn" class="btn btn-primary">Place order</button>
               </form>
             </div>
 
@@ -146,22 +141,22 @@
               <div id="latest-otp-card" class="otp-highlight hidden">
                 <div class="otp-highlight-head">
                   <div>
-                    <span class="status-pill arrived">OTP Issued</span>
+                    <span class="status-pill arrived">Employee 2FA Required</span>
                     <h3 id="otp-card-title">Order ready for robot verification</h3>
                   </div>
-                  <button type="button" id="open-robot-for-latest" class="btn btn-primary btn-sm">Enter OTP on robot</button>
+                  <button type="button" id="open-robot-for-latest" class="btn btn-primary btn-sm">Enter PIN on robot</button>
                 </div>
                 <div class="otp-code-row">
                   <div>
-                    <div class="otp-label">2FA Cargo Unlock OTP / PIN</div>
+                    <div class="otp-label">Your Personal Employee PIN</div>
                     <div id="otp-card-pin" class="otp-digits">----</div>
                   </div>
                   <div class="otp-meta">
-                    <div><span>Staff ID:</span> <strong id="otp-card-staff">-</strong></div>
+                    <div><span>Only Staff ID:</span> <strong id="otp-card-staff">-</strong></div>
                     <div><span>Robot:</span> <strong id="otp-card-robot">-</strong></div>
                     <div><span>Ward:</span> <strong id="otp-card-ward">-</strong></div>
                   </div>
-                  <button type="button" id="copy-otp-btn" class="btn btn-secondary btn-sm">Copy OTP</button>
+                  <button type="button" id="copy-otp-btn" class="btn btn-secondary btn-sm">Copy PIN</button>
                 </div>
               </div>
 

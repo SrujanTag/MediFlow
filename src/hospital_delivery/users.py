@@ -49,11 +49,13 @@ class HospitalStaff(User):
         department: str,
         ward_number: str,
         staff_type: str = "NURSE",
+        personal_pin: str = "1234",
     ) -> None:
         super().__init__(user_id, name, role="STAFF")
         self.department = department
         self.ward_number = ward_number
         self.staff_type = staff_type.upper()
+        self.personal_pin = personal_pin
 
     @property
     def is_doctor(self) -> bool:

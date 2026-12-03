@@ -76,14 +76,25 @@ class TestHospitalWebApp(unittest.TestCase):
         self.assertEqual(status, 201)
         order = res["order"]
         self.assertGreaterEqual(len(res["snapshot"]["inventory"]), 30)
-        self.assertEqual(len(order["verification_pin"]), 4)
+        # Bound exclusively to STF-07's personal PIN
+        self.assertEqual(order["verification_pin"], "4821")
         self.assertTrue(order["ready_for_otp"])
         self.assertEqual(order["assigned_robot_id"], "AMR-01")
 
         # Low-stock alert recorded
         self.assertTrue(any("MED-105" in a for a in res["snapshot"]["alerts"]))
 
-        # Wrong OTP rejected, stock not deducted
+        # Different employee (even with their own valid PIN) cannot unlock STF-07's order
+        status, wrong_emp = self._request(
+            "POST",
+            f"/api/orders/{order['order_id']}/verify-otp",
+            {"staff_id": "STF-01", "pin": "3104"},
+            token=staff_token,
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("Invalid Staff ID or OTP/PIN", wrong_emp["error"])
+
+        # Wrong PIN rejected, stock not deducted
         status, bad = self._request(
             "POST",
             f"/api/orders/{order['order_id']}/verify-otp",
@@ -164,18 +175,19 @@ class TestHospitalWebApp(unittest.TestCase):
         status, res = self._request(
             "POST",
             "/api/orders",
-            {"medicine_id": "MED-102", "quantity": 2, "destination_room": "WARD-201", "custom_pin": "5678"},
+            {"medicine_id": "MED-102", "quantity": 2, "destination_room": "WARD-201"},
             token=staff_token,
         )
         self.assertEqual(status, 201)
         order = res["order"]
+        self.assertEqual(order["verification_pin"], "3104")
         self.assertFalse(order["ready_for_otp"])
 
         # Cannot unlock before pharmacy load
         status, not_ready = self._request(
             "POST",
             f"/api/orders/{order['order_id']}/verify-otp",
-            {"staff_id": "STF-01", "pin": "5678"},
+            {"staff_id": "STF-01", "pin": "3104"},
             token=staff_token,
         )
         self.assertEqual(status, 400)
@@ -208,7 +220,7 @@ class TestHospitalWebApp(unittest.TestCase):
         status, res = self._request(
             "POST",
             "/api/orders",
-            {"medicine_id": "MED-101", "quantity": 4, "destination_room": "ICU-204", "custom_pin": "2468"},
+            {"medicine_id": "MED-101", "quantity": 4, "destination_room": "ICU-204"},
             token=staff_token,
         )
         self.assertEqual(status, 201)
@@ -226,7 +238,7 @@ class TestHospitalWebApp(unittest.TestCase):
         status, snap = self._request("GET", "/api/state", token=new_token)
         self.assertEqual(status, 200)
         found = next(o for o in snap["orders"] if o["order_id"] == order_id)
-        self.assertEqual(found["verification_pin"], "2468")
+        self.assertEqual(found["verification_pin"], "4821")
         self.assertTrue(found["ready_for_otp"])
 
 

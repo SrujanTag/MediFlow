@@ -59,10 +59,10 @@ class HospitalService:
         """Reset system state to clean initial hospital demo data."""
         with self._lock:
             self.users = {
-                "STF-07": HospitalStaff("STF-07", "Nurse Priya", department="ICU", ward_number="ICU-204", staff_type="NURSE"),
-                "STF-01": HospitalStaff("STF-01", "Nurse Rao", department="General Medicine", ward_number="WARD-201", staff_type="NURSE"),
-                "STF-12": HospitalStaff("STF-12", "Dr. Kapoor", department="Cardiology", ward_number="CARD-302", staff_type="DOCTOR"),
-                "STF-14": HospitalStaff("STF-14", "Dr. Nair", department="Anesthesiology", ward_number="ICU-204", staff_type="DOCTOR"),
+                "STF-07": HospitalStaff("STF-07", "Nurse Priya", department="ICU", ward_number="ICU-204", staff_type="NURSE", personal_pin="4821"),
+                "STF-01": HospitalStaff("STF-01", "Nurse Rao", department="General Medicine", ward_number="WARD-201", staff_type="NURSE", personal_pin="3104"),
+                "STF-12": HospitalStaff("STF-12", "Dr. Kapoor", department="Cardiology", ward_number="CARD-302", staff_type="DOCTOR", personal_pin="7712"),
+                "STF-14": HospitalStaff("STF-14", "Dr. Nair", department="Anesthesiology", ward_number="ICU-204", staff_type="DOCTOR", personal_pin="6414"),
                 "PHM-02": Pharmacist("PHM-02", "Dr. Mehta"),
                 "PHM-01": Pharmacist("PHM-01", "Pharmacist Ali"),
                 "ADM-01": Administrator("ADM-01", "Admin Sharma"),
@@ -222,6 +222,7 @@ class HospitalService:
                     u.get("department", "General"),
                     u.get("ward_number", "WARD-201"),
                     staff_type=u.get("staff_type", "NURSE"),
+                    personal_pin=u.get("personal_pin", "1234"),
                 )
                 obj._password = pw
             elif role == "PHARMACIST":
@@ -406,12 +407,8 @@ class HospitalService:
             if dest is None:
                 raise ValueError(f"Destination ward '{destination_room}' not found on hospital floor map.")
 
-            pin = (custom_pin or "").strip()
-            if pin:
-                if not (pin.isdigit() and 4 <= len(pin) <= 6):
-                    raise ValueError("Custom OTP/PIN must be 4 to 6 digits.")
-            else:
-                pin = self._generate_otp()
+            # Every order is locked exclusively to the requesting employee's personal PIN
+            pin = requester.personal_pin
 
             # Check stock first so we give clear feedback before creating an order
             if not self.dispatch.inventory.check_stock_availability(medicine_id, quantity):
@@ -747,6 +744,7 @@ class HospitalService:
         ward_number: str = "WARD-201",
         password: str = "pass123",
         staff_type: str = "NURSE",
+        personal_pin: Optional[str] = None,
     ) -> Dict[str, Any]:
         with self._lock:
             if actor.role != "ADMIN":
@@ -758,12 +756,16 @@ class HospitalService:
                 raise ValueError(f"User ID '{uid}' already exists.")
             clean_role = role.strip().upper()
             if clean_role == "STAFF":
+                clean_pin = (personal_pin or "").strip() or self._generate_otp()
+                if not (clean_pin.isdigit() and 4 <= len(clean_pin) <= 6):
+                    raise ValueError("Employee personal PIN must be 4 to 6 digits.")
                 u: User = HospitalStaff(
                     uid,
                     name.strip(),
                     department.strip() or "General",
                     ward_number.strip() or "WARD-201",
                     staff_type=staff_type,
+                    personal_pin=clean_pin,
                 )
                 u._password = password or "pass123"
             elif clean_role == "PHARMACIST":
@@ -793,8 +795,8 @@ class HospitalService:
     def get_snapshot(self, current_user: User) -> Dict[str, Any]:
         with self._lock:
             return {
-                "user": self._serialize_user_public(current_user),
-                "users": [self._serialize_user_public(u) for u in self.users.values()],
+                "user": self._serialize_user_public(current_user, include_pin=True),
+                "users": [self._serialize_user_public(u, include_pin=False) for u in self.users.values()],
                 "locations": [
                     {
                         "floor": loc.floor,
@@ -807,7 +809,7 @@ class HospitalService:
                 ],
                 "inventory": [self._serialize_inventory_item(it) for it in self.dispatch.inventory.items],
                 "alerts": list(reversed(self.dispatch.inventory.alerts[-25:])),
-                "orders": [self._serialize_order(o) for o in reversed(self.dispatch.orders)],
+                "orders": [self._serialize_order(o, viewer_id=current_user.user_id) for o in reversed(self.dispatch.orders)],
                 "robots": [self._serialize_robot(r) for r in self.dispatch.active_robots],
                 "notifications": list(reversed(self.dispatch.notifications[-25:])),
                 "audit_log": self.audit_log[:60],
@@ -826,7 +828,7 @@ class HospitalService:
         }
 
     @staticmethod
-    def _serialize_user_public(user: User) -> Dict[str, Any]:
+    def _serialize_user_public(user: User, include_pin: bool = False) -> Dict[str, Any]:
         data: Dict[str, Any] = {
             "user_id": user.user_id,
             "name": user.name,
@@ -836,11 +838,13 @@ class HospitalService:
             data["department"] = user.department
             data["ward_number"] = user.ward_number
             data["staff_type"] = user.staff_type
+            if include_pin:
+                data["personal_pin"] = user.personal_pin
         return data
 
     @staticmethod
     def _serialize_user_raw(user: User) -> Dict[str, Any]:
-        data = HospitalService._serialize_user_public(user)
+        data = HospitalService._serialize_user_public(user, include_pin=True)
         data["password"] = user._password
         return data
 
@@ -871,9 +875,10 @@ class HospitalService:
             "distress_alerts": list(robot.distress_alerts),
         }
 
-    def _serialize_order(self, order: DeliveryOrder) -> Dict[str, Any]:
+    def _serialize_order(self, order: DeliveryOrder, viewer_id: Optional[str] = None) -> Dict[str, Any]:
         robot = self.dispatch.find_robot_by_id(order.assigned_robot_id) if order.assigned_robot_id else None
         meta = self.order_meta.get(order.order_id, {})
+        can_see_pin = viewer_id is None or viewer_id == order.requested_by.user_id
         return {
             "order_id": order.order_id,
             "requested_by_id": order.requested_by.user_id,
@@ -887,7 +892,7 @@ class HospitalService:
             "destination_room": order.destination.room_number,
             "destination_floor": order.destination.floor,
             "status": order.status.value,
-            "verification_pin": order.verification_pin,
+            "verification_pin": order.verification_pin if can_see_pin else None,
             "assigned_robot_id": order.assigned_robot_id,
             "robot_status": robot.status.value if robot else None,
             "cargo_locked": robot.cargo_locked if robot else True,

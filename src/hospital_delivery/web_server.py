@@ -169,7 +169,6 @@ class HospitalRequestHandler(BaseHTTPRequestHandler):
                     medicine_id=str(body.get("medicine_id", "")),
                     quantity=int(body.get("quantity", 0)),
                     destination_room=str(body.get("destination_room", "")),
-                    custom_pin=body.get("custom_pin"),
                     staff_id_override=body.get("staff_id"),
                 )
                 self._send_json(HTTPStatus.CREATED, {"order": order, "snapshot": svc.get_snapshot(user)})
@@ -248,6 +247,7 @@ class HospitalRequestHandler(BaseHTTPRequestHandler):
                     ward_number=str(body.get("ward_number", "WARD-201")),
                     password=str(body.get("password", "pass123")),
                     staff_type=str(body.get("staff_type", "NURSE")),
+                    personal_pin=body.get("personal_pin"),
                 )
                 self._send_json(HTTPStatus.CREATED, {"user": created, "snapshot": svc.get_snapshot(user)})
                 return
