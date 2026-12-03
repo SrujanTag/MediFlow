@@ -36,7 +36,45 @@
     }, 3600);
   }
 
+  let backendMode = null;
+
+  async function ensureBackendMode() {
+    if (backendMode !== null) return backendMode;
+    try {
+      const resp = await fetch("./api/health", { cache: "no-store" });
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.status === "ok") {
+          backendMode = "server";
+          return backendMode;
+        }
+      }
+    } catch (_) {}
+    backendMode = window.MediFlowStaticEngine ? "static" : "server";
+    return backendMode;
+  }
+
   async function api(path, options = {}) {
+    const mode = await ensureBackendMode();
+    if (mode === "static" && window.MediFlowStaticEngine) {
+      let bodyObj = {};
+      if (options.body) {
+        try {
+          bodyObj = JSON.parse(options.body);
+        } catch (_) {
+          bodyObj = {};
+        }
+      }
+      try {
+        return await window.MediFlowStaticEngine.request(path, options.method || "GET", bodyObj, state.token);
+      } catch (err) {
+        if (err && err.status === 401 && path !== "/api/auth/login") {
+          clearSession();
+        }
+        throw err;
+      }
+    }
+
     const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
     if (state.token) {
       headers["Authorization"] = `Bearer ${state.token}`;
