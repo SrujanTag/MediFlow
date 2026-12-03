@@ -16,7 +16,6 @@ from .inventory import InventoryItem, Medicine
 from .robot import HospitalRobot, Location
 from .users import Administrator, HospitalStaff, Pharmacist, User
 
-
 DEFAULT_LOCATIONS: List[Dict[str, Any]] = [
     {"floor": 1, "room_number": "CENTRAL-PHARMACY", "x_coord": 0.0, "y_coord": 0.0, "label": "Central Pharmacy (Floor 1)"},
     {"floor": 2, "room_number": "ICU-204", "x_coord": 25.0, "y_coord": 12.0, "label": "Intensive Care Unit — ICU-204 (Floor 2)"},
@@ -25,7 +24,6 @@ DEFAULT_LOCATIONS: List[Dict[str, Any]] = [
     {"floor": 1, "room_number": "ER-101", "x_coord": 14.0, "y_coord": 6.0, "label": "Emergency Room — ER-101 (Floor 1)"},
     {"floor": 4, "room_number": "PED-401", "x_coord": 18.0, "y_coord": 22.0, "label": "Pediatrics — PED-401 (Floor 4)"},
 ]
-
 
 class HospitalService:
     """Thread-safe service layer backed by the SRS OOP domain model and JSON persistence."""
@@ -50,10 +48,6 @@ class HospitalService:
                 self.reset_demo_data()
         else:
             self.reset_demo_data()
-
-    # ------------------------------------------------------------------
-    # Seeding & Persistence
-    # ------------------------------------------------------------------
 
     def reset_demo_data(self) -> None:
         """Reset system state to clean initial hospital demo data."""
@@ -295,10 +289,6 @@ class HospitalService:
 
         self.audit_log = list(raw.get("audit_log", []))
 
-    # ------------------------------------------------------------------
-    # Auth
-    # ------------------------------------------------------------------
-
     def login(self, user_id: str, password: str) -> Dict[str, Any]:
         with self._lock:
             uid = user_id.strip().upper()
@@ -331,10 +321,6 @@ class HospitalService:
             if not uid:
                 return None
             return self.users.get(uid)
-
-    # ------------------------------------------------------------------
-    # Orders & Delivery Workflow
-    # ------------------------------------------------------------------
 
     def _generate_otp(self) -> str:
         return f"{random.SystemRandom().randint(1000, 9999)}"
@@ -378,7 +364,6 @@ class HospitalService:
         staff_id_override: Optional[str] = None,
     ) -> Dict[str, Any]:
         with self._lock:
-            # Determine requesting HospitalStaff (Staff orders for themselves; Admin/Pharmacist can place for selected Staff)
             requester: Optional[HospitalStaff] = None
             if isinstance(actor, HospitalStaff):
                 requester = actor
@@ -411,10 +396,8 @@ class HospitalService:
             if dest is None:
                 raise ValueError(f"Destination ward '{destination_room}' not found on hospital floor map.")
 
-            # Every order is locked exclusively to the requesting employee's personal PIN
             pin = requester.personal_pin
 
-            # Check stock first so we give clear feedback before creating an order
             if not self.dispatch.inventory.check_stock_availability(medicine_id, quantity):
                 self.dispatch.inventory.trigger_low_stock_alert(medicine_id)
                 self._log_event(
@@ -430,7 +413,6 @@ class HospitalService:
             order_id = f"ORD-{self._order_seq}"
             self._order_seq += 1
 
-            # Reserve items (also fires FR-04 low-stock alert if available drops below threshold)
             prev_alert_count = len(self.dispatch.inventory.alerts)
             reserved_ok = self.dispatch.inventory.reserve_items(medicine_id, quantity)
             if not reserved_ok:
@@ -471,7 +453,6 @@ class HospitalService:
 
             self.dispatch.assign_robot_to_order(robot, order)
             if self.skip_robot_transit:
-                # Skip physical robot transit simulation: mark arrived & locked so Staff can enter OTP immediately
                 robot.arrive_at_pharmacy()
                 robot.lock_cargo_bay()
                 robot.start_delivery(dest)
@@ -515,7 +496,7 @@ class HospitalService:
                 if robot is None:
                     raise ValueError("No eligible IDLE robot (>25% battery) available to dispatch.")
                 self.dispatch.assign_robot_to_order(robot, order)
-            robot = self.dispatch.find_robot_by_id(order.assigned_robot_id)  # type: ignore[arg-type]
+            robot = self.dispatch.find_robot_by_id(order.assigned_robot_id)
             if robot is None:
                 raise ValueError("Assigned robot not found.")
 
@@ -571,7 +552,6 @@ class HospitalService:
                 self._save_state()
                 raise ValueError("Invalid Staff ID or OTP/PIN. Cargo bay remains locked.")
 
-            # Deduct modest battery usage per completed delivery so battery guard (<=20% -> CHARGING) is realistic
             robot.battery_level = max(0.0, round(robot.battery_level - 5.0, 1))
             if robot.battery_level <= robot.LOW_BATTERY_THRESHOLD:
                 robot.return_to_charging_station()
@@ -586,7 +566,6 @@ class HospitalService:
                 actor=clean_staff,
             )
 
-            # Check if any queued PENDING orders can now be dispatched
             self._dispatch_pending_orders()
             self._save_state()
             return self._serialize_order(order)
@@ -606,10 +585,6 @@ class HospitalService:
             self._dispatch_pending_orders()
             self._save_state()
             return self._serialize_order(order)
-
-    # ------------------------------------------------------------------
-    # Inventory & Pharmacy
-    # ------------------------------------------------------------------
 
     def restock_medicine(self, actor: User, medicine_id: str, amount: int) -> Dict[str, Any]:
         with self._lock:
@@ -679,10 +654,6 @@ class HospitalService:
             self._log_event("INVENTORY", f"Added medicine {clean_id} ({name.strip()}) qty={quantity}.", actor=actor.user_id)
             self._save_state()
             return self._serialize_inventory_item(item)
-
-    # ------------------------------------------------------------------
-    # Fleet / Admin / Settings
-    # ------------------------------------------------------------------
 
     def charge_robot(self, actor: User, robot_id: str) -> Dict[str, Any]:
         with self._lock:
@@ -791,10 +762,6 @@ class HospitalService:
             self._log_event("SETTINGS", f"Workflow mode set to: {mode_label}.", actor=actor.user_id)
             self._save_state()
             return {"skip_robot_transit": self.skip_robot_transit}
-
-    # ------------------------------------------------------------------
-    # State Snapshot & Serialization
-    # ------------------------------------------------------------------
 
     def get_snapshot(self, current_user: User) -> Dict[str, Any]:
         with self._lock:

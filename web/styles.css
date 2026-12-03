@@ -71,7 +71,6 @@ h3 {
   margin-top: 16px;
 }
 
-/* Login View */
 .login-shell {
   min-height: 100vh;
   display: grid;
@@ -167,7 +166,6 @@ h3 {
   color: var(--ink-muted);
 }
 
-/* Form Elements */
 .field {
   display: flex;
   flex-direction: column;
@@ -213,7 +211,6 @@ h3 {
   gap: 12px;
 }
 
-/* Buttons */
 .btn {
   height: 38px;
   padding: 0 14px;
@@ -273,7 +270,6 @@ h3 {
   cursor: not-allowed;
 }
 
-/* Topbar */
 .topbar {
   background: var(--surface);
   border-bottom: 1px solid var(--border);
@@ -381,7 +377,6 @@ h3 {
   color: var(--ink-muted);
 }
 
-/* Main Content */
 .main-content {
   max-width: 1240px;
   margin: 0 auto;
@@ -424,7 +419,6 @@ h3 {
   flex-wrap: wrap;
 }
 
-/* OTP Highlight Card */
 .otp-highlight {
   background: #f0faf9;
   border: 1.5px solid var(--teal);
@@ -483,7 +477,6 @@ h3 {
   color: var(--ink);
 }
 
-/* Filter chips & Status pills */
 .filter-group {
   display: flex;
   gap: 6px;
@@ -542,7 +535,6 @@ h3 {
   color: var(--danger);
 }
 
-/* Order Cards */
 .orders-list {
   display: flex;
   flex-direction: column;
@@ -605,7 +597,6 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Robot Terminal Keypad */
 .robot-terminal-panel {
   padding: 14px;
   background: #eef3f7;
@@ -682,7 +673,6 @@ h3 {
   color: var(--ink-muted);
 }
 
-/* Tables & Feeds */
 .table-wrap {
   overflow-x: auto;
 }
@@ -758,7 +748,6 @@ h3 {
   margin-bottom: 2px;
 }
 
-/* Fleet Grid */
 .fleet-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -806,7 +795,6 @@ h3 {
   cursor: pointer;
 }
 
-/* Alerts & Toasts */
 .alert-banner {
   padding: 10px 12px;
   border-radius: 6px;

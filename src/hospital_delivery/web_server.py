@@ -13,9 +13,7 @@ from urllib.parse import urlparse
 from .service import HospitalService
 from .users import User
 
-
 DEFAULT_WEB_DIR = Path(__file__).resolve().parent.parent.parent / "web"
-
 
 class HospitalHTTPServer(ThreadingHTTPServer):
     """ThreadingHTTPServer carrying shared HospitalService and static web directory."""
@@ -32,14 +30,12 @@ class HospitalHTTPServer(ThreadingHTTPServer):
         self.web_dir = web_dir.resolve()
         super().__init__(server_address, HospitalRequestHandler)
 
-
 class HospitalRequestHandler(BaseHTTPRequestHandler):
     """Handles static web assets and JSON API routes."""
 
-    server: HospitalHTTPServer  # type: ignore[assignment]
+    server: HospitalHTTPServer
 
     def log_message(self, format: str, *args: Any) -> None:
-        # Suppress noisy default stderr logs during tests unless needed
         pass
 
     def _send_json(self, status: int, payload: Any) -> None:
@@ -96,10 +92,6 @@ class HospitalRequestHandler(BaseHTTPRequestHandler):
             return None
         return user
 
-    # ------------------------------------------------------------------
-    # HTTP Methods
-    # ------------------------------------------------------------------
-
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
         path = parsed.path
@@ -126,7 +118,6 @@ class HospitalRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.NOT_FOUND, {"error": f"Unknown API endpoint: {path}"})
             return
 
-        # Static web files
         rel = "index.html" if path == "/" else path.lstrip("/")
         target = (self.server.web_dir / rel).resolve()
         if not str(target).startswith(str(self.server.web_dir)):
@@ -267,7 +258,6 @@ class HospitalRequestHandler(BaseHTTPRequestHandler):
             self._send_json(HTTPStatus.FORBIDDEN, {"error": str(exc)})
         except (ValueError, TypeError) as exc:
             self._send_json(HTTPStatus.BAD_REQUEST, {"error": str(exc)})
-
 
 def create_server(
     host: str = "127.0.0.1",
