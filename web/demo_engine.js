@@ -249,11 +249,11 @@
 
       if (path === "/api/orders" && method === "POST") {
         let requester = user.role === "STAFF" ? user : null;
-        if (!requester && body.staff_id) {
+        if (!requester && (user.role === "ADMIN" || user.role === "PHARMACIST") && body.staff_id) {
           const found = db.users.find((u) => u.user_id === String(body.staff_id).toUpperCase() && u.role === "STAFF");
           if (found) requester = found;
         }
-        if (!requester) err("Only Ward Staff (or Admin acting for Staff) can place medication orders.");
+        if (!requester) err("Please select a Ward Staff member (or sign in as Ward Staff) to place orders.");
         const qty = Number(body.quantity || 0);
         if (qty <= 0) err("Quantity must be at least 1.");
 

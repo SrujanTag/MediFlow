@@ -10,6 +10,7 @@
     orderFilter: "ALL",
     selectedRobotOrderId: null,
     latestOtpOrderId: null,
+    latestPlacedOrder: null,
   };
 
   // ------------------------------------------------------------------
@@ -87,7 +88,7 @@
       data = {};
     }
     if (resp.status === 401 && path !== "/api/auth/login") {
-      clearSession();
+      clearSession(data.error || "Session expired. Please sign in again.");
       throw new Error(data.error || "Session expired. Please sign in again.");
     }
     if (!resp.ok) {
@@ -96,12 +97,20 @@
     return data;
   }
 
-  function clearSession() {
+  function clearSession(reason = "") {
     state.token = null;
     state.snapshot = null;
     state.selectedRobotOrderId = null;
     state.latestOtpOrderId = null;
+    state.latestPlacedOrder = null;
     localStorage.removeItem(TOKEN_KEY);
+    const loginErr = document.getElementById("login-error");
+    if (reason) {
+      loginErr.textContent = reason;
+      loginErr.classList.remove("hidden");
+    } else {
+      loginErr.classList.add("hidden");
+    }
     renderAuthGate();
   }
 
@@ -231,15 +240,15 @@
   }
 
   function renderWardTab(snap) {
-    // Staff selector for Admin
+    // Staff selector for Admin / Pharmacist
     const staffWrap = document.getElementById("admin-staff-select-wrap");
     const staffSelect = document.getElementById("order-staff-id");
     const staffUsers = snap.users.filter((u) => u.role === "STAFF");
-    if (snap.user.role === "ADMIN") {
+    if (snap.user.role === "ADMIN" || snap.user.role === "PHARMACIST") {
       staffWrap.classList.remove("hidden");
       const prev = staffSelect.value;
       staffSelect.innerHTML = staffUsers
-        .map((u) => `<option value="${esc(u.user_id)}">${esc(u.name)} (${esc(u.user_id)} · ${esc(u.ward_number || "")})</option>`)
+        .map((u) => `<option value="${esc(u.user_id)}">${esc(u.name)} (${esc(u.user_id)} · ${esc(u.staff_type || "NURSE")} · ${esc(u.ward_number || "")})</option>`)
         .join("");
       if (prev && staffUsers.some((u) => u.user_id === prev)) {
         staffSelect.value = prev;
@@ -276,11 +285,22 @@
       destSelect.value = snap.user.ward_number;
     }
 
-    // Latest order employee PIN card (only shown when viewer owns the order)
+    // Latest order employee PIN card
     const otpCard = document.getElementById("latest-otp-card");
-    const latestOrder =
+    const snapLatest =
       (state.latestOtpOrderId && snap.orders.find((o) => o.order_id === state.latestOtpOrderId)) ||
       snap.orders.find((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED" && o.verification_pin);
+    let latestOrder = snapLatest;
+    if (
+      state.latestPlacedOrder &&
+      snapLatest &&
+      snapLatest.order_id === state.latestPlacedOrder.order_id &&
+      !snapLatest.verification_pin
+    ) {
+      latestOrder = Object.assign({}, snapLatest, {
+        verification_pin: state.latestPlacedOrder.verification_pin,
+      });
+    }
 
     if (latestOrder && latestOrder.status !== "DELIVERED" && latestOrder.status !== "CANCELLED" && latestOrder.verification_pin) {
       otpCard.classList.remove("hidden");
@@ -376,9 +396,9 @@
     const authText = item.doctor_only ? "Doctor authorization required" : "Standard staff access";
     hint.textContent = `Category: ${item.category} · Available: ${item.available_quantity} (${item.reserved} reserved) · ${authText}`;
 
-    // Determine effective staff user (self for STAFF, selected staff for ADMIN)
+    // Determine effective staff user (self for STAFF, selected staff for ADMIN / PHARMACIST)
     let effectiveStaff = snap.user.role === "STAFF" ? snap.user : null;
-    if (snap.user.role === "ADMIN") {
+    if (snap.user.role === "ADMIN" || snap.user.role === "PHARMACIST") {
       const selectedStaffId = document.getElementById("order-staff-id").value;
       effectiveStaff = snap.users.find((u) => u.user_id === selectedStaffId) || null;
     }
@@ -492,7 +512,7 @@
                 <span>Requester: <strong>${esc(o.requested_by_name)}</strong> (${esc(o.requested_by_id)})</span>
                 <span>Ward: <strong>${esc(o.destination_room)}</strong></span>
                 <span>Unit: <strong>${esc(o.assigned_robot_id || "Pending")}</strong></span>
-                <span>OTP: <code class="inline-otp">${esc(o.verification_pin)}</code></span>
+                <span>Auth: <strong>${o.verification_pin ? esc(o.verification_pin) : "Employee PIN"}</strong></span>
               </div>
               ${
                 !loaded
@@ -674,7 +694,7 @@
       quantity: Number(document.getElementById("order-quantity").value),
       destination_room: document.getElementById("order-destination").value,
     };
-    if (state.snapshot && state.snapshot.user.role === "ADMIN") {
+    if (state.snapshot && (state.snapshot.user.role === "ADMIN" || state.snapshot.user.role === "PHARMACIST")) {
       payload.staff_id = document.getElementById("order-staff-id").value;
     }
 
@@ -682,11 +702,12 @@
       const res = await api("/api/orders", { method: "POST", body: JSON.stringify(payload) });
       state.snapshot = res.snapshot;
       state.latestOtpOrderId = res.order.order_id;
+      state.latestPlacedOrder = res.order;
       state.selectedRobotOrderId = res.order.order_id;
       document.getElementById("terminal-pin-input").value = "";
       document.getElementById("terminal-feedback").classList.add("hidden");
       renderAll();
-      showToast(`Order ${res.order.order_id} placed — Use ${res.order.requested_by_id} + personal PIN (${res.order.verification_pin}) on robot`);
+      showToast(`Order ${res.order.order_id} placed — Enter ${res.order.requested_by_id} + PIN ${res.order.verification_pin} on robot`);
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");

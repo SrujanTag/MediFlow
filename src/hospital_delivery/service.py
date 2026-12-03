@@ -147,6 +147,7 @@ class HospitalService:
         payload = {
             "order_seq": self._order_seq,
             "skip_robot_transit": self.skip_robot_transit,
+            "sessions": dict(self.sessions),
             "users": [self._serialize_user_raw(u) for u in self.users.values()],
             "inventory": [
                 {
@@ -203,6 +204,7 @@ class HospitalService:
         raw = json.loads(self.state_file.read_text(encoding="utf-8"))
         self._order_seq = int(raw.get("order_seq", 1001))
         self.skip_robot_transit = bool(raw.get("skip_robot_transit", True))
+        self.sessions = dict(raw.get("sessions", {}))
 
         self.locations = {}
         self.location_labels = {}
@@ -376,14 +378,16 @@ class HospitalService:
         staff_id_override: Optional[str] = None,
     ) -> Dict[str, Any]:
         with self._lock:
-            # Determine requesting HospitalStaff (Staff orders for themselves; Admin can place on behalf of a Staff user)
+            # Determine requesting HospitalStaff (Staff orders for themselves; Admin/Pharmacist can place for selected Staff)
             requester: Optional[HospitalStaff] = None
             if isinstance(actor, HospitalStaff):
                 requester = actor
-            elif staff_id_override and isinstance(self.users.get(staff_id_override.upper()), HospitalStaff):
-                requester = self.users[staff_id_override.upper()]  # type: ignore[assignment]
-            else:
-                raise PermissionError("Only Ward Staff (or Admin acting for Staff) can place medication orders.")
+            elif actor.role in ("ADMIN", "PHARMACIST") and staff_id_override:
+                candidate = self.users.get(staff_id_override.upper())
+                if isinstance(candidate, HospitalStaff):
+                    requester = candidate
+            if requester is None:
+                raise PermissionError("Please select a Ward Staff member (or sign in as Ward Staff) to place orders.")
 
             if quantity <= 0:
                 raise ValueError("Quantity must be at least 1.")
