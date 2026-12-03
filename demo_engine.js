@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  const STORAGE_KEY = "mediflow_static_db_v1";
+  const STORAGE_KEY = "mediflow_static_db_v2";
 
   const DEFAULT_LOCATIONS = [
     { floor: 1, room_number: "CENTRAL-PHARMACY", x_coord: 0.0, y_coord: 0.0, label: "Central Pharmacy (Floor 1)" },
@@ -24,10 +24,10 @@
       skip_robot_transit: true,
       sessions: {},
       users: [
-        { user_id: "STF-07", name: "Nurse Priya", role: "STAFF", department: "ICU", ward_number: "ICU-204", staff_type: "NURSE", password: "pass123" },
-        { user_id: "STF-01", name: "Nurse Rao", role: "STAFF", department: "General Medicine", ward_number: "WARD-201", staff_type: "NURSE", password: "pass123" },
-        { user_id: "STF-12", name: "Dr. Kapoor", role: "STAFF", department: "Cardiology", ward_number: "CARD-302", staff_type: "DOCTOR", password: "pass123" },
-        { user_id: "STF-14", name: "Dr. Nair", role: "STAFF", department: "Anesthesiology", ward_number: "ICU-204", staff_type: "DOCTOR", password: "pass123" },
+        { user_id: "STF-07", name: "Nurse Priya", role: "STAFF", department: "ICU", ward_number: "ICU-204", staff_type: "NURSE", personal_pin: "4821", password: "pass123" },
+        { user_id: "STF-01", name: "Nurse Rao", role: "STAFF", department: "General Medicine", ward_number: "WARD-201", staff_type: "NURSE", personal_pin: "3104", password: "pass123" },
+        { user_id: "STF-12", name: "Dr. Kapoor", role: "STAFF", department: "Cardiology", ward_number: "CARD-302", staff_type: "DOCTOR", personal_pin: "7712", password: "pass123" },
+        { user_id: "STF-14", name: "Dr. Nair", role: "STAFF", department: "Anesthesiology", ward_number: "ICU-204", staff_type: "DOCTOR", personal_pin: "6414", password: "pass123" },
         { user_id: "PHM-02", name: "Dr. Mehta", role: "PHARMACIST", password: "pass123" },
         { user_id: "PHM-01", name: "Pharmacist Ali", role: "PHARMACIST", password: "pass123" },
         { user_id: "ADM-01", name: "Admin Sharma", role: "ADMIN", password: "pass123" },
@@ -95,12 +95,13 @@
     if (db.audit_log.length > 150) db.audit_log = db.audit_log.slice(0, 150);
   }
 
-  function publicUser(u) {
+  function publicUser(u, includePin = false) {
     const out = { user_id: u.user_id, name: u.name, role: u.role };
     if (u.role === "STAFF") {
       out.department = u.department;
       out.ward_number = u.ward_number;
       out.staff_type = u.staff_type || "NURSE";
+      if (includePin) out.personal_pin = u.personal_pin || "1234";
     }
     return out;
   }
@@ -134,9 +135,11 @@
     };
   }
 
-  function serializeOrder(db, o) {
+  function serializeOrder(db, o, viewerId = null) {
     const r = o.assigned_robot_id ? db.robots.find((rb) => rb.robot_id === o.assigned_robot_id) : null;
+    const canSeePin = viewerId === null || viewerId === o.requested_by_id;
     return Object.assign({}, o, {
+      verification_pin: canSeePin ? o.verification_pin : null,
       robot_status: r ? r.status : null,
       cargo_locked: r ? r.cargo_locked : true,
       ready_for_otp: Boolean(r && r.status === "ARRIVED" && o.status !== "DELIVERED" && o.status !== "CANCELLED"),
@@ -145,12 +148,12 @@
 
   function snapshot(db, user) {
     return {
-      user: publicUser(user),
-      users: db.users.map(publicUser),
+      user: publicUser(user, true),
+      users: db.users.map((u) => publicUser(u, false)),
       locations: DEFAULT_LOCATIONS,
       inventory: db.inventory.map(serializeItem),
       alerts: db.alerts.slice(-25).reverse(),
-      orders: db.orders.slice().reverse().map((o) => serializeOrder(db, o)),
+      orders: db.orders.slice().reverse().map((o) => serializeOrder(db, o, user.user_id)),
       robots: db.robots.map(serializeRobot),
       notifications: db.notifications.slice(-25).reverse(),
       audit_log: db.audit_log.slice(0, 60),
@@ -266,12 +269,7 @@
         const dest = DEFAULT_LOCATIONS.find((l) => l.room_number === body.destination_room);
         if (!dest) err(`Destination ward '${body.destination_room}' not found.`);
 
-        let pin = String(body.custom_pin || "").trim();
-        if (pin) {
-          if (!/^\d{4,6}$/.test(pin)) err("Custom OTP/PIN must be 4 to 6 digits.");
-        } else {
-          pin = String(Math.floor(1000 + Math.random() * 9000));
-        }
+        const pin = requester.personal_pin || "1234";
 
         const avail = item.quantity - item.reserved;
         if (avail < qty) {
@@ -481,6 +479,7 @@
           u.department = String(body.department || "General");
           u.ward_number = String(body.ward_number || "WARD-201");
           u.staff_type = String(body.staff_type || "NURSE").toUpperCase();
+          u.personal_pin = String(body.personal_pin || "").trim() || String(Math.floor(1000 + Math.random() * 9000));
         }
         db.users.push(u);
         logEvent(db, "ACCESS", `Created user ${uid} (${name}, ${role}).`, user.user_id);

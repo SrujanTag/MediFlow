@@ -193,6 +193,13 @@
       snap.user.role === "STAFF" && snap.user.staff_type
         ? `${snap.user.role} · ${snap.user.staff_type}`
         : snap.user.role;
+    const pinBadge = document.getElementById("current-user-pin");
+    if (snap.user.personal_pin) {
+      pinBadge.textContent = `Your PIN: ${snap.user.personal_pin}`;
+      pinBadge.classList.remove("hidden");
+    } else {
+      pinBadge.classList.add("hidden");
+    }
     const modeBadge = document.getElementById("workflow-mode-badge");
     modeBadge.textContent = snap.settings.skip_robot_transit
       ? "Direct OTP Mode (Transit Skipped)"
@@ -269,13 +276,13 @@
       destSelect.value = snap.user.ward_number;
     }
 
-    // Latest OTP card
+    // Latest order employee PIN card (only shown when viewer owns the order)
     const otpCard = document.getElementById("latest-otp-card");
     const latestOrder =
       (state.latestOtpOrderId && snap.orders.find((o) => o.order_id === state.latestOtpOrderId)) ||
-      snap.orders.find((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED");
+      snap.orders.find((o) => o.status !== "DELIVERED" && o.status !== "CANCELLED" && o.verification_pin);
 
-    if (latestOrder && latestOrder.status !== "DELIVERED" && latestOrder.status !== "CANCELLED") {
+    if (latestOrder && latestOrder.status !== "DELIVERED" && latestOrder.status !== "CANCELLED" && latestOrder.verification_pin) {
       otpCard.classList.remove("hidden");
       document.getElementById("otp-card-title").textContent = `${latestOrder.order_id} · ${latestOrder.medicine_name} × ${latestOrder.quantity}`;
       document.getElementById("otp-card-pin").textContent = latestOrder.verification_pin;
@@ -318,15 +325,17 @@
               <div class="order-actions">
                 <div>
                   ${
-                    o.status !== "CANCELLED"
-                      ? `<span>OTP/PIN: <code class="inline-otp">${esc(o.verification_pin)}</code></span>`
-                      : `<span class="muted">Order cancelled</span>`
+                    o.status === "CANCELLED"
+                      ? `<span class="muted">Order cancelled</span>`
+                      : o.verification_pin
+                      ? `<span>Your PIN: <code class="inline-otp">${esc(o.verification_pin)}</code></span>`
+                      : `<span class="muted">Locked to ${esc(o.requested_by_id)}'s personal PIN</span>`
                   }
                 </div>
                 <div class="inline-actions">
                   ${
                     canCancel
-                      ? `<button type="button" class="btn btn-primary btn-sm" data-goto-robot="${esc(o.order_id)}">Enter OTP on robot</button>
+                      ? `<button type="button" class="btn btn-primary btn-sm" data-goto-robot="${esc(o.order_id)}">Enter PIN on robot</button>
                          <button type="button" class="btn btn-danger btn-sm" data-cancel-order="${esc(o.order_id)}">Cancel</button>`
                       : `<span class="muted">${esc(o.completed_at || o.timestamp)}</span>`
                   }
@@ -360,7 +369,7 @@
       hint.textContent = "";
       warnBox.classList.add("hidden");
       submitBtn.disabled = false;
-      submitBtn.textContent = "Place order & generate OTP";
+      submitBtn.textContent = "Place order";
       return;
     }
 
@@ -382,7 +391,7 @@
     } else {
       warnBox.classList.add("hidden");
       submitBtn.disabled = false;
-      submitBtn.textContent = "Place order & generate OTP";
+      submitBtn.textContent = "Place order";
     }
   }
 
@@ -664,7 +673,6 @@
       medicine_id: document.getElementById("order-medicine").value,
       quantity: Number(document.getElementById("order-quantity").value),
       destination_room: document.getElementById("order-destination").value,
-      custom_pin: document.getElementById("order-custom-pin").value.trim() || null,
     };
     if (state.snapshot && state.snapshot.user.role === "ADMIN") {
       payload.staff_id = document.getElementById("order-staff-id").value;
@@ -675,11 +683,10 @@
       state.snapshot = res.snapshot;
       state.latestOtpOrderId = res.order.order_id;
       state.selectedRobotOrderId = res.order.order_id;
-      document.getElementById("order-custom-pin").value = "";
       document.getElementById("terminal-pin-input").value = "";
       document.getElementById("terminal-feedback").classList.add("hidden");
       renderAll();
-      showToast(`Order ${res.order.order_id} placed — OTP: ${res.order.verification_pin}`);
+      showToast(`Order ${res.order.order_id} placed — Use ${res.order.requested_by_id} + personal PIN (${res.order.verification_pin}) on robot`);
     } catch (err) {
       errBox.textContent = err.message;
       errBox.classList.remove("hidden");
